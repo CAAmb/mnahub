@@ -111,13 +111,30 @@ a{color:var(--s1)}
 .live.saving i{background:#e0a100;box-shadow:0 0 0 3px rgba(224,161,0,.2)}
 .live.err i{background:#c0392b;box-shadow:0 0 0 3px rgba(192,57,43,.2)}
 .live.err{color:var(--bad-fg)}
-#gate{position:fixed;inset:0;z-index:200;background:var(--plane-wash);display:grid;place-items:center;padding:24px;overflow:auto}
+#gate{position:fixed;inset:0;z-index:200;background:var(--side-img);background-size:cover;display:grid;place-items:center;padding:24px;overflow:auto}
 #gate.hidden{display:none}
-.gate-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:32px;max-width:640px;width:100%}
-.gate-card h1{font-size:22px;margin:14px 0 6px}
-.gate-card .gate-pill{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.08em;padding:4px 10px;border-radius:var(--r-pill);background:var(--navy);color:#fff}
-.gate-card p{color:var(--ink-2);line-height:1.55}
-.gate-card .tbl{margin-top:12px}
+.gate-card{width:min(420px,100%);background:rgba(255,255,255,.84);border:1px solid rgba(255,255,255,.7);border-radius:20px;box-shadow:var(--shadow-lift);padding:38px 34px 26px;text-align:center;backdrop-filter:blur(14px) saturate(150%);-webkit-backdrop-filter:blur(14px) saturate(150%)}
+.gate-card.enter{animation:gate-in .35s ease-out}
+:root[data-theme="dark"] .gate-card{background:rgba(15,39,51,.84);border-color:rgba(222,245,255,.12)}
+.gate-card.wide{width:min(660px,100%)}
+.gate-card .gate-logo{width:170px;max-width:66%;height:auto;display:block;margin:0 auto 14px;filter:var(--logo-filter)}
+.gate-card .gate-pill{display:inline-block;background:var(--peach);color:var(--navy);font-size:9.5px;font-weight:700;letter-spacing:.15em;line-height:1.5;padding:5px 14px;border-radius:var(--r-pill);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+.gate-card h1{font-size:21px;margin:24px 0 8px;letter-spacing:-.01em}
+.gate-card p{color:var(--ink-2);line-height:1.55;font-size:13.5px;margin:0 0 20px}
+.gate-card .gate-btns{display:flex;flex-direction:column;gap:8px}
+.gate-card .gate-btns .btn{width:100%;justify-content:center;padding:12px 18px;font-size:14px}
+.gate-card .ms-btn{display:inline-flex;align-items:center;gap:10px}
+.gate-card .ms-btn svg{flex:none}
+.gate-card .gate-left{text-align:left}
+.gate-card .tbl{margin-top:4px;text-align:left}
+.gate-card .table-wrap{margin-bottom:18px}
+.gate-who{display:inline-block;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-pill);padding:4px 12px;font-size:12.5px;font-weight:600;color:var(--ink);margin:0 0 14px}
+.gate-foot{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink-muted);display:flex;align-items:center;justify-content:center;gap:6px}
+.gate-spin{width:28px;height:28px;margin:26px auto 4px;border-radius:50%;border:2.5px solid var(--line-strong);border-top-color:var(--s1);animation:gate-spin .7s linear infinite}
+.gate-spin + h1{margin-top:14px}
+@keyframes gate-spin{to{transform:rotate(360deg)}}
+@keyframes gate-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.gate-spin,.gate-card{animation:none}}
 #main{min-width:0;padding:22px 30px 60px;max-width:1500px}
 
 .crumb{font-size:12.5px;color:var(--ink-muted);margin-bottom:6px}
@@ -2497,17 +2514,24 @@ async function liveDraft(to, cc, subject, body, docs) {
 function gate(state, info) {
   const el = $("#gate");
   if (!state) { el.classList.add("hidden"); el.innerHTML = ""; return; }
-  const head = `<div class="gate-pill">THE AMAZING TRANSFER HUB</div>`;
+  const fresh = el.classList.contains("hidden");
+  const head = `<img class="gate-logo" src="CAA_White.png" alt="Coastal Advisory"><div class="gate-pill">THE AMAZING TRANSFER HUB</div>`;
+  const msLogo = `<svg width="16" height="16" viewBox="0 0 21 21" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>`;
+  const lock = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+  const foot = `<div class="gate-foot">${lock}Private · Coastal Advisory staff only</div>`;
+  const who = a => a ? `<div class="gate-who">${esc(a.username || a.name || "")}</div>` : "";
+  const retryOut = (label) => `<div class="gate-btns"><button class="btn primary" data-act="live-retry">${label}</button><button class="btn" data-act="live-signout">Sign out</button></div>`;
   const body = {
-    signin: () => `<h1>Sign in</h1><p>Use your Coastal Advisory Microsoft account. You'll only see the Transfer Hub if you have access to its SharePoint site.</p><button class="btn primary" data-act="live-signin">Sign in with Microsoft</button>`,
-    loading: () => `<h1>${esc(info || "Loading…")}</h1><p class="muted">One moment.</p>`,
+    signin: () => `<h1>Welcome</h1><p>Code transfers, platform registrations and offboarding for every business we bring on board. Sign in with your Coastal Advisory Microsoft account.</p>
+      <div class="gate-btns"><button class="btn primary ms-btn" data-act="live-signin">${msLogo}Sign in with Microsoft</button></div>`,
+    loading: () => `<div class="gate-spin"></div><h1>${esc(info || "Loading…")}</h1><p>One moment.</p>`,
     setup: () => `<h1>The SharePoint site isn't quite ready</h1><p>Signed in fine, but ${info.length} thing${info.length > 1 ? "s need" : " needs"} fixing on the site. The setup guide (LIST_SETUP.md) has every list and column. Column names must match exactly, with no spaces.</p>
-      <div class="table-wrap" style="max-height:340px;overflow:auto"><table class="tbl"><thead><tr><th>List</th><th>What's wrong</th></tr></thead><tbody>${info.map(p => `<tr><td class="cell-main nowrap">${esc(p.list)}</td><td>${esc(p.issue)}</td></tr>`).join("")}</tbody></table></div>
-      <div style="margin-top:16px;display:flex;gap:10px"><button class="btn primary" data-act="live-retry">Check again</button><button class="btn" data-act="live-signout">Sign out</button></div>`,
-    noaccess: () => `<h1>No access yet</h1><p>You're signed in as <b>${esc(info.username || info.name || "")}</b>, but you're not set up as a Transfer Hub user. Ask an admin to add you in <b>Admin → Users</b>.</p><div style="display:flex;gap:10px"><button class="btn primary" data-act="live-retry">Try again</button><button class="btn" data-act="live-signout">Sign out</button></div>`,
-    error: () => `<h1>Couldn't connect</h1><p>${esc(info && info.message || info)}</p><p class="small muted">${info && info.status === 403 ? "Your account doesn't have access to the Transfer Hub SharePoint site – ask a site owner to add you." : info && info.status === 404 ? "The SharePoint site wasn't found." : "Check your connection, then try again."}</p><div style="display:flex;gap:10px"><button class="btn primary" data-act="live-retry">Try again</button><button class="btn" data-act="live-signout">Sign out</button></div>`
+      <div class="table-wrap" style="max-height:320px;overflow:auto"><table class="tbl"><thead><tr><th>List</th><th>What's wrong</th></tr></thead><tbody>${info.map(p => `<tr><td class="cell-main nowrap">${esc(p.list)}</td><td>${esc(p.issue)}</td></tr>`).join("")}</tbody></table></div>
+      ${retryOut("Check again")}`,
+    noaccess: () => `<h1>No access yet</h1>${who(info)}<p>You're signed in, but you're not set up as a Transfer Hub user. Ask an admin to add you in <b>Admin → Users</b>.</p>${retryOut("Try again")}`,
+    error: () => `<h1>Couldn't connect</h1><p>${esc(info && info.message || info)}<br><span class="small muted">${info && info.status === 403 ? "Your account doesn't have access to the Transfer Hub SharePoint site – ask a site owner to add you." : info && info.status === 404 ? "The SharePoint site wasn't found." : "Check your connection, then try again."}</span></p>${retryOut("Try again")}`
   }[state]();
-  el.innerHTML = `<div class="gate-card">${head}${body}</div>`; el.classList.remove("hidden");
+  el.innerHTML = `<div class="gate-card${state === "setup" ? " wide" : ""}${fresh ? " enter" : ""}">${head}${body}${foot}</div>`; el.classList.remove("hidden");
 }
 async function liveStart(interactive) {
   try {
