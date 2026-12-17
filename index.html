@@ -432,7 +432,7 @@ const DB_V = 10;
 const LIVE_CFG = {
   clientId: "5db4e8f3-67cd-4b77-aa22-89ff8837592e", tenantId: "c315932a-57bd-4717-a27e-dd4a7fb23342",
   siteHost: "coastaladvicegroup.sharepoint.com", sitePath: "/sites/MATransferHub",
-  scopes: ["User.Read", "Sites.ReadWrite.All", "Mail.ReadWrite"], pollMs: 20000, fullRefreshMs: 180000
+  scopes: ["User.Read", "Sites.Selected", "Mail.ReadWrite"], pollMs: 20000, fullRefreshMs: 180000
 };
 const LIVE = { on: /\.github\.io$/i.test(location.hostname) || /[?&]live\b/.test(location.search), ready: false, siteId: "", lists: {}, cols: {}, spIds: {}, shadow: {}, listMod: {}, busy: false, again: false, pulling: false, timer: 0, lastFull: 0, account: null };
 const PRACTICES = ["CAG", "Compass", "CWM", "Elite", "RIB", "Vector"];
@@ -2529,7 +2529,7 @@ function gate(state, info) {
       <div class="table-wrap" style="max-height:320px;overflow:auto"><table class="tbl"><thead><tr><th>List</th><th>What's wrong</th></tr></thead><tbody>${info.map(p => `<tr><td class="cell-main nowrap">${esc(p.list)}</td><td>${esc(p.issue)}</td></tr>`).join("")}</tbody></table></div>
       ${retryOut("Check again")}`,
     noaccess: () => `<h1>No access yet</h1>${who(info)}<p>You're signed in, but you're not set up as a Transfer Hub user. Ask an admin to add you in <b>Admin → Users</b>.</p>${retryOut("Try again")}`,
-    error: () => `<h1>Couldn't connect</h1><p>${esc(info && info.message || info)}<br><span class="small muted">${info && info.status === 403 ? "Your account doesn't have access to the Transfer Hub SharePoint site – ask a site owner to add you." : info && info.status === 404 ? "The SharePoint site wasn't found." : "Check your connection, then try again."}</span></p>${retryOut("Try again")}`
+    error: () => `<h1>Couldn't connect</h1><p>${esc(info && info.message || info)}<br><span class="small muted">${info && info.status === 403 ? "No access to the Transfer Hub SharePoint site. Either you're not a site member (ask a site owner), or the app hasn't been granted the site yet (Sites.Selected – ask IT)." : info && info.status === 404 ? "The SharePoint site wasn't found." : "Check your connection, then try again."}</span></p>${retryOut("Try again")}`
   }[state]();
   el.innerHTML = `<div class="gate-card${state === "setup" ? " wide" : ""}${fresh ? " enter" : ""}">${head}${body}${foot}</div>`; el.classList.remove("hidden");
 }
