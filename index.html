@@ -1610,7 +1610,7 @@ const MODALS = {
   "user": () => ({
     title: "Add user", sub: "They sign in with their Microsoft work account",
     body: `<div class="form-grid"><div class="form-row"><label>Name</label><input type="text" id="us-name" autofocus><div class="hint">Shown as owner, sender and on comments</div></div>
-      <div class="form-row"><label>Email</label><input type="email" id="us-email" placeholder="name@coastaladvisory.com.au"><div class="hint">Must match their Microsoft sign-in</div></div>
+      <div class="form-row"><label>Email</label><input type="email" id="us-email" placeholder="name@coastaladvisory.com.au"><div class="hint">Any of their work addresses – @coastaladvisory or @coastaladvicegroup both work</div></div>
       <div class="form-row"><label>Role</label><select id="us-role">${opts(USER_ROLES, "User")}</select></div></div>
       ${LIVE.on ? `<div class="banner info" style="margin:14px 0 0">They also need Edit access to the Transfer Hub SharePoint site (site Members).</div>` : ""}`,
     foot: `<button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="save-user">Add user</button>`
@@ -2554,8 +2554,14 @@ async function liveStart(interactive) {
     gate("loading", "Loading the Transfer Hub…");
     db = emptyDb();
     await liveLoadAll();
-    const email = String(acct.username || "").toLowerCase();
-    let u = db.users.find(x => String(x.email || "").toLowerCase() === email), first = false;
+    // Match TH Users on ANY of the person's addresses: sign-in name, main email and aliases
+    // (e.g. signs in as @coastaladvicegroup but was added as @coastaladvisory). Only this tenant can sign in.
+    const email = String(acct.username || "").toLowerCase(), mine = new Set([email]);
+    try {
+      const p = await gfetch("GET", "/me?$select=mail,userPrincipalName,proxyAddresses") || {};
+      [p.mail, p.userPrincipalName, ...(p.proxyAddresses || []).map(a => String(a).replace(/^smtp:/i, ""))].forEach(a => a && mine.add(String(a).toLowerCase()));
+    } catch (e) { console.warn("Couldn't read your email aliases", e); }
+    let u = db.users.find(x => mine.has(String(x.email || "").trim().toLowerCase())), first = false;
     if (!db.users.length) { u = { id: uid(), name: acct.name || email, email, role: "Admin", active: true }; db.users.push(u); first = true; }   // first person in = admin
     if (!u || !u.active) { gate("noaccess", acct); return; }
     ui.me = u.name; LIVE.ready = true;
