@@ -420,7 +420,7 @@ fieldset.lockable[disabled] input,fieldset.lockable[disabled] select{opacity:.85
 "use strict";
 
 /* ================= constants ================= */
-const LS_DB = "mat.db", LS_THEME = "mat.theme", SS_ME = "mat.me";
+const LS_DB = "mat.db", LS_THEME = "mat.theme", SS_ME = "mat.me", LS_DRAFT = "mat.draftIn";
 const STATUSES = ["Unactioned", "In Progress", "Completed"];
 const REG_STATES = ["Yes", "No", "N/A", "Pending"];
 const CATEGORIES = ["Wealth", "Super", "Insurance"];
@@ -511,6 +511,9 @@ function safeStore(kind) {
   return { ok: !!s, get: k => s ? s.getItem(k) : (k in mem ? mem[k] : null), set: (k, v) => { if (s) { try { s.setItem(k, v); return; } catch (e) {} } mem[k] = v; } };
 }
 const LS = safeStore("localStorage"), SS = safeStore("sessionStorage");
+// where live email drafts open – each person picks on their own computer (a preference only, no client data)
+const draftIn = () => LS.get(LS_DRAFT) === "app" ? "app" : "web";
+const mailBtnLabel = () => LIVE.on && draftIn() === "app" ? "Save to Outlook Drafts" : "Open in Outlook";
 function load() {
   try { db = JSON.parse(LS.get(LS_DB)); } catch (e) { db = null; }
   if (!db || db.v !== DB_V) { db = seed(); persist(); }
@@ -1537,7 +1540,7 @@ const MODALS = {
         <textarea id="em-body" rows="14" style="margin-top:4px;font-size:13px">${esc(e.body)}</textarea>
         ${chase ? "" : `<div class="mail-field" style="margin-top:10px;align-items:start"><label>Attach</label><div class="attach">${e.attach.map(d => `<span class="badge b-mute">${ICON.clip}${esc(d.name)}</span>`).join("") || `<span class="muted small">No attachments</span>`}${e.missing.map(dt => `<span class="badge b-warn">Missing: ${esc(dt)}</span>`).join("")}</div></div>`}
         <div class="banner info" style="margin:12px 0 0">${chase ? `Once it's sent, click <b>Log chase</b>. The next follow-up is then due in ${CHASE_EVERY} days.` : (LIVE.on ? "Open in Outlook saves a draft in your Outlook Drafts with these documents attached, then opens it so you can check and send it." : "Demo opens a plain Outlook email (no attachments). The live version saves a draft with these attachments in your Outlook Drafts and opens it there for you to send.")}</div>`,
-      foot: `<div class="left"><button class="btn ghost" data-act="copy-email">Copy text</button></div><button class="btn" data-act="open-mail">${ICON.mail}Open in Outlook</button>${chase ? `<button class="btn primary" data-act="log-chase" data-ids="${e.list.map(x => x.id).join(",")}">Log chase</button>` : !t.dateSent ? `<button class="btn primary" data-act="mark-sent" data-id="${t.id}" data-close="1">Mark as sent</button>` : ""}`
+      foot: `<div class="left"><button class="btn ghost" data-act="copy-email">Copy text</button></div><button class="btn" data-act="open-mail">${ICON.mail}${mailBtnLabel()}</button>${chase ? `<button class="btn primary" data-act="log-chase" data-ids="${e.list.map(x => x.id).join(",")}">Log chase</button>` : !t.dateSent ? `<button class="btn primary" data-act="mark-sent" data-id="${t.id}" data-close="1">Mark as sent</button>` : ""}`
     };
   },
   "rego-confirm": m => {
@@ -1601,7 +1604,7 @@ const MODALS = {
         <div class="mail-field"><label>CC</label><input type="email" id="em-cc" value="${esc(e.cc)}"></div>
         <div class="mail-field"><label>Subject</label><input type="text" id="em-sub" value="${esc(e.subject)}"></div>
         <textarea id="em-body" rows="13" style="margin-top:4px;font-size:13px">${esc(e.body)}</textarea>`,
-      foot: `<div class="left"><button class="btn ghost" data-act="copy-email">Copy text</button></div><button class="btn" data-act="close">${esc(m.closeLabel || "Close")}</button><button class="btn ${m.confirm ? "" : "primary"}" data-act="open-mail">${ICON.mail}Open in Outlook</button>${m.confirm ? `<button class="btn primary" data-act="${m.confirm.act}" data-id="${m.confirm.id}">${esc(m.confirm.label)}</button>` : ""}`
+      foot: `<div class="left"><button class="btn ghost" data-act="copy-email">Copy text</button></div><button class="btn" data-act="close">${esc(m.closeLabel || "Close")}</button><button class="btn ${m.confirm ? "" : "primary"}" data-act="open-mail">${ICON.mail}${mailBtnLabel()}</button>${m.confirm ? `<button class="btn primary" data-act="${m.confirm.act}" data-id="${m.confirm.id}">${esc(m.confirm.label)}</button>` : ""}`
     };
   },
   "user": () => ({
@@ -1865,7 +1868,7 @@ function printReport() {
 function keepUdTypes() { if (ui.modal) ui.modal.types = [...document.querySelectorAll(".ud-type")].map(s => s.value); }
 function openModal(m) { ui.modal = m; renderModal(); }
 function closeModal() { ui.modal = null; ui.importRows = null; ui.importFile = null; if (pendingRender) { pendingRender = false; render(); } else renderModal(); }
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2600); }
+function toast(msg, ms = 2600) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), ms); }
 function commit(msg) { persist(); render(); if (msg) toast(msg); }
 
 /* ================= events ================= */
@@ -1953,19 +1956,23 @@ document.addEventListener("click", async e => {
     case "open-transfer": e.preventDefault(); openModal({ type: "transfer", id }); break;
     case "email": openModal({ type: "email", id }); break;
     case "copy-email": { const txt = `To: ${$("#em-to").value}\nSubject: ${$("#em-sub").value}\n\n${$("#em-body").value}`; navigator.clipboard.writeText(txt).then(() => toast("Email copied")); break; }
+    case "draft-in": { LS.set(LS_DRAFT, el.dataset.v); render(); toast(el.dataset.v === "app" ? "Emails will save to your Outlook Drafts – open them in the Outlook app" : "Emails will open in Outlook on the web"); break; }
     case "open-mail": {
       const q = [`subject=${encodeURIComponent($("#em-sub").value)}`, `body=${encodeURIComponent($("#em-body").value)}`]; if ($("#em-cc").value) q.unshift(`cc=${encodeURIComponent($("#em-cc").value)}`);
       if (ui.modal && ui.modal.urStaff) { recordReport([ui.modal.urStaff], "Email"); toast("Report logged as given"); }
       if (LIVE.on) {   // live: real draft in your Outlook Drafts, with the transfer's documents attached
         const m = ui.modal, docs = m && m.type === "email" && m.mode !== "chase" ? buildEmail(m.id).attach : [];
-        const w = window.open("", "_blank");   // opened on the click so the browser doesn't block it
+        const web = draftIn() === "web";   // "app" = classic / new Outlook: just save to Drafts, nothing opens
+        const w = web ? window.open("", "_blank") : null;   // opened on the click so the browser doesn't block it
         if (w) { w.opener = null; w.document.title = "Creating draft…"; w.document.body.textContent = "Creating your Outlook draft…"; }
         const label = el.innerHTML; el.disabled = true; el.textContent = docs.length ? "Attaching documents…" : "Creating draft…";
         try {
           const r = await liveDraft($("#em-to").value, $("#em-cc").value, $("#em-sub").value, $("#em-body").value, docs);
-          if (w) w.location.href = r.webLink; else window.open(r.webLink, "_blank", "noopener");
-          toast(r.skipped.length ? `Draft saved, but couldn't attach ${r.skipped.join(", ")} – add it in Outlook` : "Draft saved in your Outlook Drafts – review and send it there");
-        } catch (err) { if (w) w.close(); toast("Couldn't create the draft: " + err.message); }
+          if (web) { if (w) w.location.href = r.webLink; else window.open(r.webLink, "_blank", "noopener"); }
+          const miss = r.skipped.length ? ` – couldn't attach ${r.skipped.join(", ")}, add it in Outlook` : "";
+          toast(web ? (miss ? "Draft saved" + miss : "Draft saved in your Outlook Drafts – review and send it there")
+                    : `Saved to your Outlook Drafts${docs.length && !miss ? " with attachments" : ""}${miss} – open Drafts in Outlook to review and send`, 6000);
+        } catch (err) { if (w) w.close(); toast("Couldn't create the draft: " + err.message, 6000); }
         el.disabled = false; el.innerHTML = label; break;
       }
       window.location.href = `mailto:${encodeURIComponent($("#em-to").value)}?${q.join("&")}`; break;
@@ -2190,7 +2197,9 @@ window.addEventListener("hashchange", () => { if (/^#(code|error|state)=/.test(l
 
 function renderSide() {
   const who = $("#who"); if (!who) return;
-  if (LIVE.on) who.innerHTML = `<div class="side-note" style="margin-bottom:2px">Signed in as</div><div style="font-weight:600;font-size:13px">${esc(me())}</div><div class="side-note">${isAdmin() ? "Admin" : "User"} · <a href="#" data-act="live-signout" style="color:inherit">Sign out</a></div>`;
+  if (LIVE.on) who.innerHTML = `<div class="side-note" style="margin-bottom:2px">Signed in as</div><div style="font-weight:600;font-size:13px">${esc(me())}</div><div class="side-note">${isAdmin() ? "Admin" : "User"} · <a href="#" data-act="live-signout" style="color:inherit">Sign out</a></div>
+    <div class="side-note" style="margin:10px 0 4px" title="Outlook app = classic or new Outlook. The draft is saved to your Drafts folder – open it there.">Emails open in</div>
+    <div class="side-actions">${[["web", "Outlook web"], ["app", "Outlook app"]].map(([v, l]) => `<button type="button" data-act="draft-in" data-v="${v}" class="${draftIn() === v ? "on" : ""}">${l}</button>`).join("")}</div>`;
   else who.innerHTML = `<div class="side-note" style="margin-bottom:4px">Signed in as (demo)</div><select id="me-select">${opts(az(db.users.filter(u => u.active), u => u.name).map(u => [u.name, `${u.name} · ${u.role}`]), ui.me)}</select>`;
   $("#demo-actions").classList.toggle("hidden", LIVE.on);
 }
